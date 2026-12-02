@@ -1,123 +1,108 @@
-# OfertaTI — MVP de análisis de licitaciones TI (Chile)
+# OfertaTI — piloto comercial
 
-OfertaTI es una aplicación Next.js preparada para desplegar en Vercel y usar Supabase como autenticación y base de datos. La primera versión incluye:
+OfertaTI ayuda a proveedores de software y servicios TI a descubrir oportunidades de compras públicas chilenas y analizar bases de licitación.
 
-- Landing page en español chileno con CTA de diagnóstico gratuito y planes preliminares.
-- Diagnóstico público de bases por PDF o texto, con captura de email/empresa.
-- Extracción de texto de PDF y análisis estructurado mediante OpenAI API.
-- Guardado de prospectos en Supabase (el PDF completo no se conserva).
-- Registro/inicio de sesión con Supabase Auth.
-- Perfil reutilizable de proveedor TI.
-- Panel privado y explorador de licitaciones activas de Mercado Público, filtradas por palabras clave de tecnología.
-- SEO inicial: metadata, sitemap, robots y dos guías orgánicas.
-- RLS para aislar perfiles e informes por usuario.
+## Cambios de esta versión
 
-> **Estado:** MVP técnico / piloto. Aún no hay pasarela de pago, emails automáticos, alertas programadas, sincronización histórica ni validación comercial. Los precios son hipótesis; el sitio informa que no se cobra al usuario. La instalación no se considera lista para producción hasta completar el QA y los datos legales.
+- Área privada `/admin` para aprobar o rechazar solicitudes de suscripción después de verificar manualmente una transferencia.
+- El acceso administrativo se controla en el servidor mediante una allowlist de emails en `ADMIN_EMAILS`; no basta con ocultar un enlace.
+- La aprobación crea un registro de pago manual, activa/renueva 30 días de suscripción y genera una entrada de auditoría.
+- El radar ya no necesita un ticket personal de la API REST de Mercado Público para la primera fuente de datos.
+- La fuente alternativa es el conjunto público «Licitaciones públicas de Mercado Público» de Tuwün, basado en ChileCompra. Su licencia CC BY 4.0 permite uso comercial con atribución. Se muestra su versión/fecha de snapshot; no se presenta como información en tiempo real.
+- Un Cron de Vercel revisa el catálogo una vez al día y publica el snapshot más reciente. El administrador también puede forzar la actualización desde `/admin`.
 
-## 1. Requisitos
+## Variables nuevas de Vercel
 
-- Node.js 20.9 o superior.
-- Cuenta de Supabase.
-- Cuenta de Vercel.
-- Clave de API de OpenAI Platform (se factura separadamente del plan ChatGPT).
-- Ticket de la API de Mercado Público solicitado por una persona real con ClaveÚnica.
-
-## 2. Preparar Supabase
-
-1. Crea un proyecto nuevo en Supabase.
-2. Abre **SQL Editor**.
-3. Copia y ejecuta todo el archivo `supabase/schema.sql`.
-4. En **Project Settings → API**, copia Project URL, publishable key y la secret key de servidor (formato `sb_secret_...`; si tu proyecto antiguo todavía utiliza `service_role`, también es compatible).
-5. En **Authentication → URL Configuration**, agrega como Site URL la URL final de Vercel y como Redirect URL `https://TU-DOMINIO/auth/callback` y `http://localhost:3000/auth/callback` para pruebas locales.
-6. Para el piloto, decide si exigir confirmación de email. Si está activa, el usuario debe confirmar su cuenta antes de iniciar sesión.
-
-**Seguridad:** `SUPABASE_SECRET_KEY` solo va en variables de entorno de servidor de Vercel. Nunca debe llevar prefijo `NEXT_PUBLIC_`, quedar en el repositorio ni colocarse en código de navegador. La variable recomendada para proyectos nuevos es `SUPABASE_SECRET_KEY`; el código conserva compatibilidad con `SUPABASE_SERVICE_ROLE_KEY` para proyectos antiguos.
-
-## 3. Solicitar ticket Mercado Público
-
-ChileCompra indica que el acceso a la API requiere un ticket solicitado por una persona usando ClaveÚnica. En la página oficial entra en **Pide tu ticket**, acepta los términos y solicita tu ticket. El ticket es personal, se entrega uno por persona y está sujeto a límites de uso e identificación por IP.
-
-Página oficial: https://www.chilecompra.cl/api/
-
-Configúralo como `MERCADOPUBLICO_TICKET` en Vercel. No lo pegues en archivos públicos ni en el frontend.
-
-## 4. Configurar OpenAI API
-
-1. Crea una API key desde la plataforma de OpenAI.
-2. Agrega `OPENAI_API_KEY` como variable de entorno en Vercel.
-3. El modelo por defecto es `gpt-4.1-mini`; puedes cambiarlo con `OPENAI_MODEL` si tu cuenta tiene otro modelo aprobado.
-
-La API se factura por uso y no está incluida en una suscripción de ChatGPT.
-
-## 5. Variables de entorno
-
-Copia `.env.example` y rellena los valores localmente en `.env.local` (no subir este archivo a GitHub):
+Añade en **Project → Settings → Environment Variables**:
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
-SUPABASE_SECRET_KEY=YOUR_SERVER_ONLY_SECRET_KEY
-OPENAI_API_KEY=YOUR_OPENAI_API_KEY
-OPENAI_MODEL=gpt-4.1-mini
-MERCADOPUBLICO_TICKET=YOUR_PERSONAL_TICKET
-NEXT_PUBLIC_SITE_URL=https://your-domain.com
+ADMIN_EMAILS=el-email-exacto-de-tu-cuenta@ejemplo.cl
+CRON_SECRET=un-secreto-aleatorio-largo
 ```
 
-## 6. Ejecutar localmente
+`ADMIN_EMAILS` acepta varios emails separados por comas. Deben coincidir con el email de la cuenta que usa Supabase Auth. No uses un email de prueba de un cliente.
 
-```bash
-npm install
-npm run dev
-```
+Genera `CRON_SECRET` con un generador de contraseñas aleatorias (al menos 32 caracteres). Vercel enviará `Authorization: Bearer <CRON_SECRET>` al Cron. No lo subas a GitHub.
 
-Abre http://localhost:3000.
+Se mantienen las variables previas de Supabase y OpenAI. `MERCADOPUBLICO_TICKET` ya no es necesario para el radar del snapshot público.
 
-Antes de probar análisis públicos, confirma que el SQL está aplicado y que `OPENAI_API_KEY`, URL Supabase, clave anon y service role están configuradas.
+## Actualizar el repositorio
 
-## 7. Desplegar en Vercel
+Sube el contenido de este ZIP a la raíz del repositorio `ramilessilva4-coder/ofertati`, reemplazando los archivos homónimos y añadiendo los nuevos. No subas `.env.local` ni ninguna clave.
 
-1. Sube este proyecto a un repositorio privado de GitHub.
-2. En Vercel selecciona **Add New → Project** y conecta ese repositorio.
-3. Framework: Next.js. Build command: `npm run build`.
-4. Añade todas las variables de `.env.example` en **Project → Settings → Environment Variables** para Production (y Preview si quieres pruebas).
-5. Pulsa Deploy.
-6. Configura el dominio y actualiza `NEXT_PUBLIC_SITE_URL` y las Redirect URLs de Supabase.
-7. Haz un nuevo Deploy después de cualquier cambio de variables.
+## Migración Supabase obligatoria
 
-## 8. Pruebas de aceptación antes de cobrar
+Ejecuta una sola vez este archivo completo después del `schema.sql` inicial:
 
-- Registrar un usuario y confirmar email si corresponde.
-- Guardar el perfil de proveedor y comprobar que otro usuario no puede leerlo.
-- Subir un PDF con texto seleccionable y verificar que el informe no inventa fechas ni exigencias.
-- Probar un PDF escaneado: la primera versión no incluye OCR; se debe explicar al usuario que el documento necesita texto seleccionable.
-- Consultar oportunidades tras configurar el ticket de Mercado Público.
-- Revisar en Supabase que los prospectos se guardan y que no existe lectura anónima de `leads`.
-- Probar el límite de dos diagnósticos gratuitos diarios por IP.
-- Confirmar fuente de ChileCompra en las pantallas donde se muestran datos del portal.
+`supabase/SETUP_FINAL.sql`
 
-## 9. Pendiente antes del lanzamiento comercial
+Crea:
+- `subscription_payments` y `admin_audit_log`;
+- función transaccional `admin_review_subscription_request`;
+- tablas de staging y publicación del radar;
+- función `publish_market_opportunities`;
+- políticas que impiden acceso público directo a la información y dejan operaciones privilegiadas solo al servidor.
 
-1. Validar con al menos 3 empresas reales que pagarían por el análisis específico de proveedores TI.
-2. Completar la razón social, RUT, domicilio, correo de contacto y responsable de datos en los términos y política de privacidad.
-3. Revisar legalmente el tratamiento de documentos comerciales y condiciones de la API de ChileCompra.
-4. Añadir CAPTCHA/Turnstile y controles antiabuso más fuertes antes de comprar tráfico.
-5. Añadir envío de resultados por email y mecanismo de administración de leads.
-6. Integrar pasarela de suscripción compatible con Chile, webhooks, cancelaciones y comprobantes. No habilitar cobros hasta probar todos los estados de pago.
-7. Implementar OCR para PDFs escaneados, lectura de anexos grandes, chunking y referencias por página.
-8. Añadir sincronización programada, alertas, histórico de adjudicaciones y pruebas de calidad sobre licitaciones reales.
-9. Confirmar marca y dominio: **OfertaTI es un nombre de trabajo, no una marca registrada ni un dominio verificado**.
+El archivo reúne las migraciones de facturación manual, administración y radar; corrige el orden de creación de la tabla de suscripciones antes de sus índices y puede volver a ejecutarse si una carga anterior falló parcialmente. Ejecútalo en SQL Editor y revisa que termine sin errores.
 
-## Arquitectura
+## Cómo aprobar una transferencia
 
-- Next.js App Router + TypeScript.
-- Vercel para hosting y funciones de servidor.
-- Supabase Auth + Postgres + Row Level Security.
-- OpenAI API para estructurar el diagnóstico.
-- API de Mercado Público para oportunidades oficiales, con caché de 15 minutos en la capa fetch de Next.js.
+1. El cliente inicia sesión y va a **Mi plan**.
+2. Elige el plan; OfertaTI registra `pending` y abre WhatsApp con el código de solicitud.
+3. Comprueba en tu cuenta bancaria que el dinero llegó. No te bases en un comprobante enviado por el cliente.
+4. Entra al OfertaTI con el email incluido en `ADMIN_EMAILS`.
+5. Abre **Administración** (o `/admin`).
+6. En la solicitud correspondiente, añade la referencia bancaria o una nota de verificación y pulsa **Confirmar transferencia y activar**.
+7. El servidor, a través de una función SQL restringida a `service_role`, crea el pago, activa la suscripción por 30 días (o extiende desde el vencimiento actual si ya estaba activa), cambia la solicitud a `approved` y registra una auditoría.
 
-## Límites conocidos
+Rechazar solicitud marca la solicitud como `rejected`; no activa ni modifica una suscripción.
 
-- El explorador consulta licitaciones activas y filtra por texto/keywords de TI; no es todavía un motor semántico ni un sistema de alertas.
-- El código de enlace a la ficha usa el identificador externo de la licitación; confirmar la ruta de detalle con una licitación real durante QA.
-- No se procesan PDFs escaneados sin capa de texto.
-- Los informes son apoyo de lectura y no asesoría legal ni garantía de admisibilidad o adjudicación.
+## Cómo funciona el radar sin ticket personal
+
+Fuente: Tuwün (2026), dataset «Licitaciones públicas de Mercado Público», v17. Atribución requerida: Tuwün y las fuentes originales declaradas (ChileCompra y Open Contracting Partnership), licencia CC BY 4.0.
+
+- Catálogo: https://twun.cl/archivo/datos/compras-licitaciones
+- Dataset: https://twun.cl/archivo/datos/compras-licitaciones/v17
+- Descarga versionada: `https://twun.cl/api/public/datasets/compras-licitaciones/v{version}/descargar`
+- Fuente original: https://www.mercadopublico.cl/
+- Licencia: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+
+La versión v17 fue publicada el 30-11-2026 y contiene 129.217 filas de licitaciones. La documentación de la versión indica que cada fila representa el estado actual de una ficha en el momento del snapshot; es un corte periódico y no un historial en vivo. Los valores de monto solo se presentan cuando la fuente indica visibilidad y un tipo de estimación utilizable. El snapshot es un corte periódico, no tiempo real. OfertaTI filtra procesos con código de estado `5` (que Tuwün identificó como «publicada» en una muestra de consultas a la API; el campo es un código opaco y esa equivalencia no es una glosa oficial exhaustiva) y fecha de cierre futura, además de un conjunto de palabras clave TI. La ficha y el estado definitivos deben verificarse en Mercado Público. El código de licitación se puede copiar desde cada resultado; por limitación del portal, el buscador oficial no acepta un enlace directo fiable generado solo con ese código.
+
+El botón de cada resultado abre el buscador oficial; el código público queda visible y se puede copiar. No construimos el parámetro `qs` de la ficha individual, porque el ID de ficha es opaco y no se puede derivar del código externo.
+
+### Primera sincronización
+
+Después de aplicar la migración y desplegar:
+1. Configura `ADMIN_EMAILS` con el email exacto de la cuenta propietaria y `CRON_SECRET` en Vercel.
+2. Redeploy.
+3. Entra como administrador a `/admin` y pulsa **Actualizar radar**.
+4. Espera la respuesta de éxito. El endpoint importa el ZIP de Tuwün, extrae `licitaciones.csv`, filtra publicaciones TI abiertas, carga staging y publica el snapshot atómicamente.
+5. El cron diario revisa el catálogo y publica la versión más nueva cuando Tuwün libere otra.
+
+No se simulan oportunidades. Si la fuente falla, el radar comunica el fallo y conserva los registros ya publicados.
+
+## Límites del radar
+
+- Los snapshots Tuwün son periódicos y pueden ir por detrás del estado en vivo; se muestra el corte usado. No se debe anunciar como «tiempo real».
+- El conjunto presenta una fila por licitación capturada. La primera versión filtra por título, unidad compradora y región; el dataset de licitaciones identifica a la unidad compradora y no siempre al organismo comprador; aún no usa embeddings ni el detalle completo de cada proceso.
+- El nombre, unidad compradora, región, cierre y monto provienen del snapshot público. No se convierten divisas ni se interpretan nulos como cero.
+- El enlace abre el buscador oficial y el usuario debe pegar el código de licitación. La ficha individual utiliza un identificador opaco.
+- El dataset puede no incluir Compra Ágil en esta tabla de licitaciones; no se promete cobertura de Compra Ágil.
+
+## Pruebas antes de vender
+
+1. Entra con email incluido en `ADMIN_EMAILS`; confirma que aparece Administración. Entra con otra cuenta; comprueba que `/admin` redirige y que sus endpoints responden 403.
+2. Crea solicitud de plan desde una segunda cuenta. Confirma que aparece en `/admin` como pendiente.
+3. Aprueba un pedido de prueba solo si se ha recibido una transferencia de prueba real; comprueba `subscriptions`, `subscription_payments`, `subscription_requests` y `admin_audit_log`.
+4. Usa `/admin` para sincronizar el radar. Comprueba la tabla `opportunity_feed_state` y filas en `market_opportunities`.
+5. Con Professional/Business activo, abre Oportunidades, busca `software`, `licencias`, `soporte` y `ciberseguridad`. Confirma que todos los códigos tienen fecha de corte y vínculo oficial.
+6. Verifica manualmente algunos códigos en Mercado Público; cualquier diferencia debe corregirse antes de promocionar el radar.
+7. Ejecuta `npm run build` en Vercel. Revisa el runtime de Cron en Vercel → Logs.
+
+## Segurança e observação comercial
+
+- Nunca expor `SUPABASE_SECRET_KEY`, `OPENAI_API_KEY` ou `CRON_SECRET` em componentes client-side.
+- A ativação administrativa é baseada em allowlist de emails e executada com credencial server-only. Não crie uma página admin apenas escondendo um link.
+- Não registre números completos de contas bancárias nem solicite senhas/códigos bancários. Guarde apenas uma referência curta da transferência.
+- Antes de aceitar pagamentos de clientes, preencha os dados legais e fiscais do operador e revise termos/privacidade sob a legislação chilena.
