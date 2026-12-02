@@ -1,12 +1,18 @@
 import Link from "next/link";
 import { signOut } from "@/app/auth/actions";
-import { Activity, FileSearch, LayoutDashboard, LogOut, Settings2 } from "lucide-react";
+import { CreditCard, FileSearch, LayoutDashboard, LogOut, Settings2, ShieldCheck } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { isAdminEmail } from "@/lib/admin/access";
 
-export default function Sidebar({ active = "dashboard" }: { active?: string }) {
+export default async function Sidebar({ active = "dashboard" }: { active?: string }) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
   const links = [
     { href: "/app", key: "dashboard", label: "Resumen", icon: LayoutDashboard },
     { href: "/app/oportunidades", key: "opportunities", label: "Oportunidades TI", icon: FileSearch },
-    { href: "/app/perfil", key: "profile", label: "Perfil de empresa", icon: Settings2 }
+    { href: "/app/perfil", key: "profile", label: "Perfil de empresa", icon: Settings2 },
+    { href: "/app/plan", key: "plan", label: "Mi plan", icon: CreditCard },
+    ...(isAdminEmail(user?.email) ? [{ href: "/admin", key: "admin", label: "Administración", icon: ShieldCheck }] : [])
   ];
   return <aside className="sidebar">
     <Link href="/" className="brand"><span className="brandmark">O</span> OfertaTI</Link>
@@ -15,6 +21,6 @@ export default function Sidebar({ active = "dashboard" }: { active?: string }) {
       <div style={{fontSize:10,color:"#70869d",fontWeight:700,letterSpacing:1,margin:"0 12px 10px"}}>CUENTA</div>
       <form action={signOut}><button type="submit" className="btn btn-secondary btn-small" style={{width:"100%",justifyContent:"flex-start"}}><LogOut size={15}/> Cerrar sesión</button></form>
     </div>
-    <div style={{position:"absolute",bottom:20,left:28,right:20,fontSize:10,color:"#60778f",lineHeight:1.5}}>OfertaTI · Chile<br/>Datos oficiales: ChileCompra</div>
+    <div style={{position:"absolute",bottom:20,left:28,right:20,fontSize:10,color:"#60778f",lineHeight:1.5}}>OfertaTI · Chile<br/>Datos de licitaciones: Tuwün / ChileCompra</div>
   </aside>;
 }
